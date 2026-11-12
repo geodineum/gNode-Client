@@ -25,7 +25,8 @@ $SECTIONS = [
      'globs' => ['src/Storage/ValKeyStorage.php', 'src/Health/HealthStreamWriter.php',
                  'src/Health/HealthMetrics.php', 'src/Broadcast/BroadcastReader.php',
                  'src/Broadcast/BroadcastMessage.php',
-                 'src/Money/Money.php', 'src/Money/MoneyClient.php']],
+                 'src/Money/Money.php', 'src/Money/MoneyClient.php',
+                 'src/Store/StoreClient.php']],
 ];
 
 // method-name prefix => Chapter-2 extension that provides it (premium-gated).
@@ -79,7 +80,8 @@ function read_signature(array $tokens, int $fi, int $n): ?array {
     $name = null;
     for ($k = $fi + 1; $k < $n; $k++) {
         $tk = $tokens[$k];
-        if (is_array($tk) && $tk[0] === T_STRING) { $name = $tk[1]; break; }
+        // A method may be named by a keyword (`list`), which tokenizes as that keyword.
+        if (is_array($tk) && !in_array($tk[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) { $name = $tk[1]; break; }
         if (!is_array($tk) && $tk === '(') break;
     }
     if ($name === null) return null;

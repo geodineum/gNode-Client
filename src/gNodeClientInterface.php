@@ -522,5 +522,12 @@ interface gNodeClientInterface
      */
     public function getMoney(): \gCore\gNode\Money\MoneyClient;
 
+    /**
+     * Get the STORE read-back client (Geodineum-STORE, through the relay)
+     *
+     * @return \gCore\gNode\Store\StoreClient STORE client instance
+     */
+    public function getStore(): \gCore\gNode\Store\StoreClient;
+
     public function getTemplateManager(): \gCore\gNode\Template\TemplateManager;
 }

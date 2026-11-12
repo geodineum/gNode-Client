@@ -7,6 +7,8 @@ of `registerService` and `geometric_discover` changed with gNode's one topology
 (`SPEC-ONE-TOPOLOGY.md`); a daemon on the old tier schema will refuse these.
 
 ### Added
+- `gNodeClient::relay()` — one command to a named service through the relay (`_rt`), with the caller's own wait; a timeout does not mark the daemon unreachable.
+- `gNodeClient::getStore()` and `Store\StoreClient` (`ping`, `get`, `list`, `payload`) — read back from Geodineum-STORE what this site or service gave it; `Exception\StoreException` names who refused (`getReason()`).
 - `gNodeClient::queueAddressedMessage()` — a comms message for one person (`to`), which gNode-COMMS emails to that address only.
 - `Topology\Declaration` — shape words → shape keys, legacy axis map → `{id, shape, environment, axes, metadata, on, capacity_weight, heartbeat, holds, requires, peers, constellation}`; numbers refused before the wire.
 - `Topology\Query` — `{layer, facets, axes, limit}` from legacy requirement shapes; `relayTarget()` for `_rt`.

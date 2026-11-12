@@ -198,6 +198,9 @@ class gNodeClient implements gNodeClientInterface
     /** @var \gCore\gNode\Money\MoneyClient|null Lazily built money client */
     protected $moneyClient = null;
 
+    /** @var \gCore\gNode\Store\StoreClient|null Lazily built STORE read-back client */
+    protected $storeClient = null;
+
     /** @var \gCore\gNode\Health\HealthStreamWriter|null Health stream writer */
     protected $healthWriter = null;
 
@@ -3351,6 +3354,21 @@ class gNodeClient implements gNodeClientInterface
     }
 
     /**
+     * Get the STORE read-back client: what this site or service gave Geodineum-STORE, read back
+     * through the relay (`store_get`, `store_list`).
+     *
+     * @return \gCore\gNode\Store\StoreClient
+     */
+    public function getStore(): \gCore\gNode\Store\StoreClient
+    {
+        if ($this->storeClient === null) {
+            $this->storeClient = new \gCore\gNode\Store\StoreClient($this);
+        }
+
+        return $this->storeClient;
+    }
+
+    /**
      * Get the template manager
      *
      * @return \gCore\gNode\Template\TemplateManager Template manager instance
@@ -3908,6 +3926,48 @@ class gNodeClient implements gNodeClientInterface
             $this->debug("Raw command error: {$e->getMessage()}");
             return ['success' => false, 'error' => $e->getMessage()];
         }
+    }
+
+    /**
+     * Send one command to a named service through the relay and wait for its answer.
+     *
+     * `_rt` names the target; the daemon checks reach, forwards to the target's placement and
+     * carries the reply home to `{siteId}:res:<id>`. A relay refusal (reach, no placement) comes
+     * back on the same key with status `error`.
+     *
+     * The wait is the caller's, because a relayed service may answer slower than the daemon's own
+     * commands. A timeout here means the target did not answer, not that the daemon is down, so it
+     * leaves the daemon-unreachable flag as it found it.
+     *
+     * @param string $target   Entity id of the service (`geodineum_store`)
+     * @param string $command  Command name
+     * @param array  $parameters Sent as a JSON object
+     * @param int|null $timeoutMs Wait for the answer; null = this client's timeout
+     * @return array|null `{id, status: ok|error, result, error, timestamp}`, or null when nothing came back in time
+     * @api
+     */
+    public function relay(string $target, string $command, array $parameters = [], ?int $timeoutMs = null): ?array
+    {
+        if ($target === '' || $command === '') {
+            throw new \InvalidArgumentException('relay() needs a target and a command');
+        }
+        $requestId = 'rl-' . bin2hex(random_bytes(12));
+        $this->sendRawMessage([
+            't'   => 'c',
+            'id'  => $requestId,
+            'c'   => $command,
+            'p'   => json_encode($parameters === [] ? new \stdClass() : $parameters, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR),
+            'ss'  => $this->siteId,
+            'sn'  => $this->nodeId,
+            'ts'  => (string) (int) (microtime(true) * 1000),
+            '_rt' => $target,
+        ], $requestId);
+
+        $wasUnreachable = $this->daemonUnreachable;
+        $reply = $this->pollForResponse($requestId, $timeoutMs ?? $this->timeout, $command);
+        $this->daemonUnreachable = $reply === null ? $wasUnreachable : false;
+
+        return $reply;
     }
 
     //=========================================================================

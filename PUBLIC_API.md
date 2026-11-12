@@ -19,9 +19,10 @@
 - `postToGeodineum(string $messageType, array $data): ?string` — Post a message to the Geodineum orchestration stream
 - `ensureConsumerGroups(): array` — Ensure consumer groups exist for the site's streams
 - `getStreamStatus(): array` — Get status information about this client's streams
+- `relay(string $target, string $command, array $parameters = [], ?int $timeoutMs = null): ?array` — Send one command to a named service through the relay and wait for its answer
 - `getCommsStream(): string` — Get the comms stream key for this site
-- `queueCommsMessage( string $type, array $sender, array $content, array $metadata = [], int $priority = 3, array $channels = ['email'] ): string|false` — Queue a message to the comms stream for gNode-COMMS to process
-- `queueAddressedMessage( string $type, array $to, array $content, array $metadata = [], int $priority = 3 ): string|false` — Queue a message for one person (gNode-COMMS emails that address only)
+- `queueCommsMessage( string $type, array $sender, array $content, array $metadata = [], int $priority = 3, array $channels = ['email'], ?array $to = null ): string|false` — Queue a message to the comms stream for gNode-COMMS to process
+- `queueAddressedMessage( string $type, array $to, array $content, array $metadata = [], int $priority = 3 ): string|false` — Queue a message for ONE person: gNode-COMMS sends it by email to that address only,
 - `queueContactForm( string $name, string $email, string $subject, string $message, array $metadata = [] ): string|false` — Queue a contact form submission to the comms stream
 - `isConnected(): bool` — Check if connected to storage
 - `getStorage(): StorageInterface` — Get the storage interface for direct access
@@ -49,7 +50,7 @@
 - `geometricDiscover(array $requirements, int $limit = 10, string $layer = '3'): array` — Discover services on the one topology by the words of their declaration
 - `query(array $query): array` — One discovery, as Query::build() shapes it
 - `discoverRange(array $criteria, string $layer = '3'): array` — Discover services using range query operators
-- `getCapabilityDimensions(string $shape = 'daemon'): array` — The axis name to slot map of a shape, as the daemon published it
+- `getCapabilityDimensions(string $shape = 'daemon'): array` — Get registered capability dimensions
 - `getTopology(): array` — The constellation grouped by layer: {services, nodes, components, placements}
 - `getTopologyNamespace(): string` — The constellation this client reads and registers in
 - `getBundle(bool $decompress = true)` — Get entire site bundle
@@ -109,6 +110,7 @@
 - `templateFragment(string $templateId, string $content, array $dependencies = [], array $variables = [], ?int $ttl = null): array` — Store a template fragment with dependencies and variables
 - `renderTemplate(string $templateId, array $variables = [], array $config = []): string` — Render a template with variables
 - `getMoney(): \gCore\gNode\Money\MoneyClient` — Get the exact-decimal money client (gNode-MONEY, premium)
+- `getStore(): \gCore\gNode\Store\StoreClient` — Get the STORE read-back client (Geodineum-STORE, through the relay)
 - `getTemplateManager(): \gCore\gNode\Template\TemplateManager`
 
 ## Supporting types
@@ -177,4 +179,12 @@
 - `fcall(string $function, array $keys, array $args)`
 - `fcallRo(string $function, array $keys, array $args)`
 - `xAdd(string $key, string $id, array $fields): string` — Add a message to a stream
+
+### `StoreClient`
+<sub>`src/Store/StoreClient.php`</sub>
+
+- `ping(): bool` — Whether STORE answers this caller at all (reach and placement, no adapter involved)
+- `get(string $kind, string $idem, ?string $subject = null): ?array` — One record by its idem (`<c>:<site>:<kind>:<entry id>`), or null when it does not exist
+- `list(string $kind, array $filter = []): array` — This caller's records of one kind, newest first (a `ts` tie by idem, descending)
+- `payload(array $record): array` — A record's payload: the kept entry's fields. Fields STORE sealed are not here; they are
 

@@ -125,6 +125,29 @@ one point, at most six fractional digits, no whitespace) and deliberately does
 daemon, and `parse()` is how a consumer asks it — which is why nothing in this
 library or its consumers divides by 100.
 
+### 1.10a STORE read-back (→ Geodineum-STORE, through the relay)
+
+| Method | Signature / wire | Source |
+|---|---|---|
+| `gNodeClient::relay` | `relay(string $target, string $command, array $params = [], ?int $timeoutMs = null): ?array` → `XADD {siteId}:gnode:unified:<env> * t c id rl-<24 hex> c <command> p <params as a JSON object> ss <siteId> sn <nodeId> ts <ms> _rt <target>`, then polls `{siteId}:res:<id>` | `src/gNodeClient.php` |
+| `gNodeClient::getStore` | `getStore(): StoreClient` — lazily built, shares this client's transport | `src/gNodeClient.php` |
+| `StoreClient::ping` | `ping(): bool` → `ping` | `src/Store/StoreClient.php` |
+| `StoreClient::get` | `get(string $kind, string $idem, ?string $subject = null): ?array` → `store_get {kind, idem, subject?}`; the record or `null` | `src/Store/StoreClient.php` |
+| `StoreClient::list` | `list(string $kind, array $filter = []): array` → `store_list {kind, limit?, since?, until?, subject?, path?}`; the records, newest first | `src/Store/StoreClient.php` |
+| `StoreClient::payload` | `payload(array $record): array` — the record's `payload` text decoded | `src/Store/StoreClient.php` |
+
+- `relay()` returns the reply envelope `{id, status, result, error, timestamp}` or
+  `null` when nothing came back in time. A timeout leaves the daemon-unreachable flag
+  as it was: a silent target is not a silent daemon.
+- `StoreClient` waits 10 s by default (constructor argument). Every failure is a
+  `StoreException` whose `getReason()` names who said no: `invalid` (refused here,
+  nothing sent), `denied` (relay reach), `unroutable` (no STORE placement), `not_served`,
+  `refused` (STORE), `retry` (every adapter failed), `timeout`, `unreachable`,
+  `malformed`. `isRetryable()` is true for `unroutable`, `retry`, `timeout`, `unreachable`.
+- Answers carry only the caller's own records (STORE filters by the hash tag of the
+  stream the daemon read). The consumer contract, its limits and the onboarding steps
+  live with the installer and STORE, not here.
+
 ---
 
 ### 1.11 One topology (registration + discovery)
