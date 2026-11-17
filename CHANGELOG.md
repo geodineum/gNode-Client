@@ -15,6 +15,7 @@ of `registerService` and `geometric_discover` changed with gNode's one topology
 - `gNodeClient::query(array)` — one `geometric_discover`, results carry `service_id, shape, environment, colour, metadata`.
 
 ### Changed
+- `MoneyClient::lines()` sends every money field with its wire type and refuses a line or option of another type, an unknown key, or a line without `vatRate`; `description` is no longer forwarded. `MoneyClient::allocate()` refuses a weight that is not a non-negative int or digit string instead of passing it through `intval`.
 - `registerService()` sends the declaration by name; registration facts (`shape`, `on`, `capacity_weight`, `heartbeat`, `holds`, `requires`, `peers`, `constellation`) may ride in `$metadata` and are lifted out.
 - `geometricDiscover()`, `findServices()`, `discoverByCapabilities()`, `discoverRange()` take words, lists and `[lo, hi]` ranges; `discoverRange()` answers service ids; all gain a `$layer` argument.
 - `sendCommandToCapable()` puts the query in `_rt`; the daemon picks service and placement once per relay. `candidate` and `exclude_self` options are gone.

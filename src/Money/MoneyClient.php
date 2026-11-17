@@ -74,20 +74,35 @@ final class MoneyClient
      *   vatAmount   = totalAmount x (vatRate / (100 + vatRate))
      *   amount      = sum of every line's totalAmount
      *
+     * Each line carries unitPrice (string), quantity (int), vatRate (string) and
+     * optionally discountAmount (string) and description (a caller's label, not
+     * sent). A field of another type, or any other key, is refused here: the
+     * daemon reads a misspelt or numeric optional field as absent, and absent is
+     * a 0% rate or no discount.
+     *
      * @param string               $currency 3-letter uppercase ISO 4217 code
-     * @param array<int,array>     $lines    unitPrice, quantity, [discountAmount], [vatRate]
-     * @param array<string,mixed>  $options  tie, strict_rate, expected_amount
+     * @param array<int,array<string,mixed>> $lines unitPrice, quantity, vatRate, [discountAmount], [description]
+     * @param array<string,mixed>  $options  tie (string), strict_rate (bool), expected_amount (string)
      * @return array<string,mixed> currency, exponent, amount, vatAmount, ties, tie_policy, lines
      * @throws MoneyException
      * @api
      */
     public function lines(string $currency, array $lines, array $options = []): array
     {
-        $params = ['currency' => $currency, 'lines' => array_values($lines)];
-        foreach (['tie', 'strict_rate', 'expected_amount'] as $key) {
-            if (array_key_exists($key, $options)) {
-                $params[$key] = $options[$key];
+        $wire = [];
+        foreach (array_values($lines) as $i => $line) {
+            $wire[] = self::line($i, $line);
+        }
+        $params = ['currency' => $currency, 'lines' => $wire];
+        foreach ($options as $key => $value) {
+            $type = self::OPTIONS[$key] ?? null;
+            if ($type === null) {
+                throw new MoneyException("money_lines option '{$key}' is not one of tie, strict_rate, expected_amount");
             }
+            if (gettype($value) !== $type) {
+                throw new MoneyException("money_lines option '{$key}' must be " . self::A[$type] . ', got ' . gettype($value));
+            }
+            $params[$key] = $value;
         }
         return $this->call('money_lines', $params, ['amount', 'vatAmount', 'lines']);
     }
@@ -95,17 +110,21 @@ final class MoneyClient
     /**
      * Split an amount by integer weights so the parts sum to it exactly.
      *
-     * @param array<int,int> $weights non-negative, not all zero
+     * @param array<int,int|string> $weights non-negative integers (an int or a string of digits), not all zero
      * @return array<string,mixed> currency, amount, parts, exact
      * @throws MoneyException
      * @api
      */
     public function allocate(string $currency, string $amount, array $weights): array
     {
+        $wire = [];
+        foreach (array_values($weights) as $i => $w) {
+            $wire[] = self::weight($i, $w);
+        }
         return $this->call('money_allocate', [
             'currency' => $currency,
             'amount' => $amount,
-            'weights' => array_values(array_map('intval', $weights)),
+            'weights' => $wire,
         ], ['parts', 'exact']);
     }
 
@@ -136,6 +155,76 @@ final class MoneyClient
     public function sumMatches(string $currency, array $values, string $expected): bool
     {
         return $this->sum($currency, $values, $expected)['matches'] === true;
+    }
+
+    private const LINE_FIELDS = [
+        'unitPrice' => 'string',
+        'quantity' => 'integer',
+        'vatRate' => 'string',
+        'discountAmount' => 'string',
+    ];
+    private const LINE_REQUIRED = ['unitPrice', 'quantity', 'vatRate'];
+    private const OPTIONS = ['tie' => 'string', 'strict_rate' => 'boolean', 'expected_amount' => 'string'];
+    private const A = ['string' => 'a string', 'integer' => 'an integer', 'boolean' => 'a boolean'];
+
+    /**
+     * @param mixed $line
+     * @return array<string,mixed>
+     * @throws MoneyException
+     */
+    private static function line(int $i, $line): array
+    {
+        if (!is_array($line)) {
+            throw new MoneyException("money_lines line {$i} must be an array");
+        }
+        $out = [];
+        foreach ($line as $key => $value) {
+            if ($key === 'description') {
+                if (!is_string($value)) {
+                    throw new MoneyException("money_lines line {$i}: description must be a string");
+                }
+                continue;
+            }
+            $type = self::LINE_FIELDS[$key] ?? null;
+            if ($type === null) {
+                throw new MoneyException(
+                    "money_lines line {$i}: unknown key '{$key}' (a line has unitPrice, quantity, vatRate, discountAmount, description)"
+                );
+            }
+            if (gettype($value) !== $type) {
+                throw new MoneyException(
+                    "money_lines line {$i}: {$key} must be " . self::A[$type] . ', got ' . gettype($value)
+                );
+            }
+            $out[$key] = $value;
+        }
+        foreach (self::LINE_REQUIRED as $key) {
+            if (!array_key_exists($key, $out)) {
+                throw new MoneyException("money_lines line {$i}: {$key} is required");
+            }
+        }
+        return $out;
+    }
+
+    /**
+     * @param mixed $w
+     * @throws MoneyException
+     */
+    private static function weight(int $i, $w): int
+    {
+        if (is_int($w) && $w >= 0) {
+            return $w;
+        }
+        if (is_string($w) && preg_match('/^(?:0|[1-9][0-9]*)$/', $w) === 1) {
+            $n = filter_var($w, FILTER_VALIDATE_INT);
+            if ($n !== false) {
+                return $n;
+            }
+        }
+        throw new MoneyException(
+            "money_allocate weight {$i} must be a non-negative integer (an int or a string of digits), got "
+            . (is_scalar($w) ? substr(var_export($w, true), 0, 40) : gettype($w))
+        );
     }
 
     /**

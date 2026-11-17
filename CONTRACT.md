@@ -114,6 +114,13 @@ therefore be a float. Three behaviours are contractual rather than incidental:
   its topology fallback, treats a `null` reply as an error, and treats a reply
   missing an expected key as an error. No path returns a default, a zero or a
   partially computed amount.
+- **A line goes out typed or not at all.** `lines()` sends `unitPrice`,
+  `vatRate` and `discountAmount` as strings and `quantity` as an int, and
+  requires `unitPrice`, `quantity` and `vatRate`. Any other type, any other key
+  (`description` is the caller's label and stays here) and any option other
+  than `tie` (string), `strict_rate` (bool) and `expected_amount` (string) is a
+  `MoneyException` before the daemon is asked. `allocate()` takes a weight as an
+  int or a string of digits and refuses anything else rather than coercing it.
 - **Replies are the provider's wire shape.** `lines()` output goes to the
   payment API unchanged; nothing in PHP re-formats an amount.
 - **`Money` has no `add`/`multiply`/`round`.** That absence is the contract,

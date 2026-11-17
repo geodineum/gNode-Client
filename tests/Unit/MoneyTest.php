@@ -137,7 +137,7 @@ final class MoneyTest extends TestCase
 
         $this->expectException(MoneyException::class);
         $this->expectExceptionMessageMatches('/two decimal places/');
-        (new MoneyClient($client))->lines('EUR', [['unitPrice' => '1.00', 'quantity' => 1]]);
+        (new MoneyClient($client))->lines('EUR', [['unitPrice' => '1.00', 'quantity' => 1, 'vatRate' => '25.01']]);
     }
 
     public function testLinesSendsExactlyWhatWasAskedAndNothingElse(): void
@@ -164,7 +164,7 @@ final class MoneyTest extends TestCase
         $this->assertSame('19.00', $out['amount']);
     }
 
-    public function testAllocateCoercesWeightsToIntegersAndReindexes(): void
+    public function testAllocateTakesDigitStringsAsIntegersAndReindexes(): void
     {
         $seen = null;
         $client = $this->createMock(gNodeClient::class);
@@ -228,5 +228,108 @@ final class MoneyTest extends TestCase
             ['total' => '3.30', 'count' => 2, 'matches' => false]
         );
         $this->assertFalse((new MoneyClient($client))->sumMatches('EUR', ['1.10', '2.20'], '3.31'));
+    }
+
+    private function neverCalled(): MoneyClient
+    {
+        $client = $this->createMock(gNodeClient::class);
+        $client->method('isUsingFallback')->willReturn(false);
+        $client->expects($this->never())->method('executeCommand');
+        return new MoneyClient($client);
+    }
+
+    public function testALineFieldOfTheWrongTypeIsRefusedBeforeTheDaemon(): void
+    {
+        $money = $this->neverCalled();
+        $good = ['unitPrice' => '121.00', 'quantity' => 1, 'vatRate' => '21'];
+        $rateFromArrayKeys = array_keys(['21' => true])[0];
+        $bad = [
+            'vatRate int (an array key)' => ['vatRate' => $rateFromArrayKeys],
+            'vatRate float' => ['vatRate' => 21.0],
+            'discountAmount int' => ['discountAmount' => 21],
+            'unitPrice float' => ['unitPrice' => 121.0],
+            'quantity string' => ['quantity' => '1'],
+            'quantity bool' => ['quantity' => true],
+            'description int' => ['description' => 5],
+        ];
+        foreach ($bad as $what => $override) {
+            try {
+                $money->lines('EUR', [array_merge($good, $override)]);
+                $this->fail("accepted {$what}");
+            } catch (MoneyException $e) {
+                $this->assertMatchesRegularExpression('/line 0: \w+ must be/', $e->getMessage(), $what);
+            }
+        }
+    }
+
+    public function testAnUnknownOrMissingLineKeyIsRefused(): void
+    {
+        $money = $this->neverCalled();
+        foreach ([
+            'unknown key \'vat_rate\'' => ['unitPrice' => '1.00', 'quantity' => 1, 'vatRate' => '21', 'vat_rate' => '21'],
+            'unknown key \'sku\'' => ['unitPrice' => '1.00', 'quantity' => 1, 'vatRate' => '21', 'sku' => 'x'],
+            'vatRate is required' => ['unitPrice' => '1.00', 'quantity' => 1],
+            'unitPrice is required' => ['quantity' => 1, 'vatRate' => '21'],
+        ] as $expect => $line) {
+            try {
+                $money->lines('EUR', [$line]);
+                $this->fail('accepted ' . json_encode($line));
+            } catch (MoneyException $e) {
+                $this->assertStringContainsString($expect, $e->getMessage());
+            }
+        }
+    }
+
+    public function testAnOptionOfTheWrongTypeOrNameIsRefused(): void
+    {
+        $money = $this->neverCalled();
+        $line = [['unitPrice' => '1.00', 'quantity' => 1, 'vatRate' => '21']];
+        foreach ([
+            ['expected_amount' => 100],
+            ['expectedAmount' => '1.00'],
+            ['tie' => 0],
+            ['strict_rate' => 'false'],
+        ] as $options) {
+            try {
+                $money->lines('EUR', $line, $options);
+                $this->fail('accepted ' . json_encode($options));
+            } catch (MoneyException $e) {
+                $this->assertStringContainsString('option', $e->getMessage());
+            }
+        }
+    }
+
+    public function testTheDescriptionStaysWithTheCaller(): void
+    {
+        $seen = null;
+        $client = $this->createMock(gNodeClient::class);
+        $client->method('isUsingFallback')->willReturn(false);
+        $client->method('executeCommand')->willReturnCallback(
+            function (string $cmd, array $params) use (&$seen) {
+                $seen = $params;
+                return ['amount' => '1.00', 'vatAmount' => '0.17', 'lines' => []];
+            }
+        );
+        (new MoneyClient($client))->lines('EUR', [[
+            'description' => 'receipt', 'unitPrice' => '1.00', 'quantity' => 1, 'vatRate' => '21', 'discountAmount' => '0.00',
+        ]], ['strict_rate' => false, 'expected_amount' => '1.00']);
+        $this->assertSame(
+            [['unitPrice' => '1.00', 'quantity' => 1, 'vatRate' => '21', 'discountAmount' => '0.00']],
+            $seen['lines']
+        );
+        $this->assertFalse($seen['strict_rate']);
+    }
+
+    public function testAWeightThatIsNotANonNegativeIntegerIsRefusedNotCoerced(): void
+    {
+        $money = $this->neverCalled();
+        foreach (['2.7', 'abc', '1e3', null, -1, 1.0, true, '', ' 1', '+1', '007', '-1', '99999999999999999999'] as $w) {
+            try {
+                $money->allocate('EUR', '10.00', [1, $w]);
+                $this->fail('accepted weight ' . var_export($w, true));
+            } catch (MoneyException $e) {
+                $this->assertStringContainsString('weight 1 must be a non-negative integer', $e->getMessage());
+            }
+        }
     }
 }
