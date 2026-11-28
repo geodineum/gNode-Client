@@ -1,10 +1,10 @@
 # Changelog
 
-## 0.2.0 — unreleased (one topology)
+## Unreleased (after 0.1.4)
 
 Pre-release clean break: the client declares by name and the daemon codes. Wire shapes
-of `registerService` and `geometric_discover` changed with gNode's one topology
-(`SPEC-ONE-TOPOLOGY.md`); a daemon on the old tier schema will refuse these.
+of `registerService` and `geometric_discover` changed with gNode's one topology;
+a daemon on the old tier schema will refuse these.
 
 ### Added
 - `gNodeClient::relay()` — one command to a named service through the relay (`_rt`), with the caller's own wait; a timeout does not mark the daemon unreachable.
@@ -15,6 +15,9 @@ of `registerService` and `geometric_discover` changed with gNode's one topology
 - `gNodeClient::query(array)` — one `geometric_discover`, results carry `service_id, shape, environment, colour, metadata`.
 
 ### Changed
+- The health stream is `{siteId}:gnode:health` (no environment or node suffix) in `getHealthStream()`, `HealthStreamWriter` and `gNodeConfig`, the key the daemon reads.
+- Every command `ts` is whole milliseconds (`executeCommand`, `sendRawCommand`, `relay`, `executeBatch`, the consumer-group batch); the daemon parses `ts` as `i64` and discarded a decimal one in favour of its own clock.
+- `queueCommsMessage()` passes the plain-valued presentation metadata named in `gNodeClient::COMMS_PRESENTATION_METADATA` through to Geodineum-COMMS; `callback_stream` and `reply_options` are never passed.
 - `MoneyClient::lines()` sends every money field with its wire type and refuses a line or option of another type, an unknown key, or a line without `vatRate`; `description` is no longer forwarded. `MoneyClient::allocate()` refuses a weight that is not a non-negative int or digit string instead of passing it through `intval`.
 - `registerService()` sends the declaration by name; registration facts (`shape`, `on`, `capacity_weight`, `heartbeat`, `holds`, `requires`, `peers`, `constellation`) may ride in `$metadata` and are lifted out.
 - `geometricDiscover()`, `findServices()`, `discoverByCapabilities()`, `discoverRange()` take words, lists and `[lo, hi]` ranges; `discoverRange()` answers service ids; all gain a `$layer` argument.
@@ -30,7 +33,17 @@ of `registerService` and `geometric_discover` changed with gNode's one topology
 - `geometricDistance()` and the `geometric_distance`, `geometric_store_topology`, `geometric_load_sequence`, `geometric_dimensions` entries of the daemon-required command list: the daemon no longer answers them.
 
 
-## 0.1.2 — unreleased
+## 0.1.4 — 2026-08-26
+
+### Fixed
+- Invalidation events are best-effort: a dropped publish (for instance a missing channel grant) is logged and no longer fails the save.
+
+## 0.1.2 — 2026-08-01
+
+### Added
+- `Receipt\Receipt`, `Receipt\ReceiptEmitter` and `Receipt\NodeSigner`: the PHP producer of signed receipts (`{site}:gnode:receipts:{env}`, ed25519).
+- `sendCommandToCapable()` routes by capability: it asks who can do the work and relays to that service.
+- The dimension layout is read from the schema the daemon published instead of a copy shipped here.
 
 ### Fixed
 - `trackMetric()` no longer sends an empty string in the `extra_json` slot of
@@ -43,8 +56,7 @@ of `registerService` and `geometric_discover` changed with gNode's one topology
 
 ## 0.1.1 — 2026-07-24
 
-Everything under "Unreleased" below ships in 0.1.1. Wire notes for this
-release across the ecosystem:
+Wire notes for this release across the ecosystem:
 
 - NEW wire surface (gNode): signed receipt stream `{site}:gnode:receipts:{env}`
   — an ed25519-signed durable receipt XADDed beside every keyed
@@ -55,8 +67,6 @@ release across the ecosystem:
 - RETIRED (this repo): the `gnode-client` response consumer group is no longer
   created; response delivery is keyed-rendezvous only. The daemon stays
   tolerant of older clients.
-
-## Unreleased
 
 ### Removed
 - `registerCapabilityDimension()` — removed from `gNodeClient`, `gNodeClientInterface`, and `FallbackHandler`. It sent a command no daemon handler implements; capability dimensions are schema-driven (`service_schema.yaml`).
@@ -81,6 +91,8 @@ release across the ecosystem:
 - `postToGeodineum()` called nonexistent `ValKeyStorage::rawCommand()` — a
   fatal `Error` uncaught by its `catch (\Exception)` — now uses `xAdd()`.
 - `docs/COMMAND_SIGNATURES.md` rewritten from the command-construction code: commands travel with full names and canonical short fields (`t/id/c/p/ss/sn/ts`, `ts` in milliseconds); the former command-abbreviation table and microsecond-timestamp examples described behavior that does not exist.
+
+Entries below predate the 0.1.x line.
 
 ## 2.0.0 - 2025-04-28
 

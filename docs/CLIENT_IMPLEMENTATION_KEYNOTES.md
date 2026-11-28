@@ -1,18 +1,18 @@
-# Geodineum Service Daemon (gNode) Client Implementation Keynotes
+# gNode Client Implementation Keynotes
 
-> **Architecture Primer: Modularity • Security • Extensibility • Resilience**
+> Architecture primer for implementing a client of the gNode daemon. The precise wire
+> contract is `CONTRACT.md`; the command catalogue is gNode `COMMAND_SCHEMA.md`.
 
 ## Key Stream Connection Pattern
 
-**Stream Naming Convention:**
 ```
 {site_id}:gnode:unified:{environment}    # Unified command stream (client → daemon)
 {site_id}:res:{request_id}               # Per-request response key (daemon → client, polled)
 ```
 
-Braces around `site_id` are literal (Redis Cluster hash-tag routing). The stream is
-per-DTAP-environment (`testing|staging|acceptance|production`), not per-node
-(`src/gNodeClient.php:297-302`).
+Braces around `site_id` are literal (Redis Cluster hash-tag routing). The unified stream
+is per-DTAP-environment (`testing|staging|acceptance|production`), not per-node
+(`gNodeClient::getComputeStream`). The health stream is `{site_id}:gnode:health`.
 
 ## Multi-Node Architecture
 
@@ -20,25 +20,17 @@ per-DTAP-environment (`testing|staging|acceptance|production`), not per-node
 - Each site/environment pair has an isolated unified stream
 - No explicit configuration required for additional nodes
 
-## Multi-Site Support
-
-- Currently one site_id per daemon instance
-- For multiple sites: Run multiple daemon instances (one per site_id)
-- Future architecture will enable single daemon handling multiple sites
-
 ## Security Model
 
-- **Defense in Depth**: Client → gCore → ValKey → gNode
-- **No Direct Client Access**: External clients never interact directly with gNode
-- ValKey serves as authentication boundary and transport layer
-- Communication limited to well-defined ValKey streams
-- Site_id/node_id in stream names creates natural authorization boundaries
-- Command validation prevents injection attacks
+- Communication is limited to well-defined ValKey streams and allowlisted FCALL names
+- ValKey is the authentication boundary: each site connects as `gnode_client_{site_id}`,
+  ACL-scoped to `~{site_id}:gnode:*`
+- FCALL names are validated against the allowlist before any wire I/O
 
 ## Command Format
 
 Commands travel as XADD fields with canonical short names and **full command names**
-(`src/gNodeClient.php:3341-3365`):
+(`gNodeClient::sendCommand`):
 ```json
 {
   "t": "c",                        // Type: command
@@ -47,7 +39,7 @@ Commands travel as XADD fields with canonical short names and **full command nam
   "p": "{\"layer\":\"3\",\"facets\":{...},\"_request_id\":\"...\"}", // JSON-encoded params
   "ss": "example.com",             // Source site
   "sn": "client",                  // Source node
-  "ts": "1751500000000.123"        // Unix timestamp, MILLISECONDS
+  "ts": "1751500000000"            // Unix timestamp, whole MILLISECONDS
 }
 ```
 
@@ -57,7 +49,7 @@ Long-form aliases (`command`, `params`, `site_id`, ...) are accepted daemon-side
 ## Response Format
 
 The daemon writes the response JSON to the per-request response key; the client polls it
-via `FCALL GNODE_CACHE_GET` with exponential backoff (`src/gNodeClient.php:3466+`):
+via `FCALL GNODE_CACHE_GET` with exponential backoff (`gNodeClient::pollForResponse`):
 ```json
 {
   "status": "ok",              // "ok" or "error"
@@ -70,98 +62,23 @@ via `FCALL GNODE_CACHE_GET` with exponential backoff (`src/gNodeClient.php:3466+
 
 1. Client XADDs command to the unified stream
 2. Daemon reads command via consumer group `gnode-daemon`
-3. Command processor validates and routes command
-4. Handler processes command and produces result
-5. Daemon writes response to `{site_id}:res:{request_id}`
-6. Client polls the response key until hit or timeout
+3. Daemon routes the command to its handler
+4. Daemon writes the response to `{site_id}:res:{request_id}`
+5. Client polls the response key until hit or timeout (default 5 s, `timeout` config key)
 
-## ValKey Functions vs Direct Commands
+## Fallback
 
-- **ValKey Functions** (primary): High-performance compiled functions
-- **Lua Scripts** (fallback): When ValKey functions unavailable
-- **Direct ValKey Commands** (ultimate fallback): For basic functionality
+The client is FCALL-first. When the daemon or ValKey is unreachable, an optional
+`Fallback\FallbackHandler` executes the supported commands locally (degraded mode); the
+first poll timeout sets a sticky daemon-unreachable flag so later commands in the request
+fail fast.
 
 ## Batch Processing
 
-- Prefer batch operations where possible
-- Correlate commands/responses by their IDs
-- Adaptive batch sizes adjust to system load
-
-## Command Library
-
-### System Commands
-- `ping` - Health check returning "true"
-- `status`/`info` - gNode daemon status
-- `health` - Health check
-- `version` - Version information
-
-### Geometric Commands
-- `geometric_discover` - Find entities of a layer by facets and axis ranges
-
-### Stream Commands
-- `stream_info` - Stream information
-- `stream_group_info` - Consumer group information
-- `stream_consumer_info` - Consumer information
-- `stream_pending` - Pending message information
-
-### Node/Site Commands
-- `get_node_info`/`node_info` - Node information
-- `get_site_info`/`site_info` - Site information
-
-### Client-level Commands
-- `registerService` - Declare an entity by name (shape, axes as words)
-- `findServices` - Discover services (legacy entry point over `query`)
-- `getServiceDetails` - Service information
-- `getLoadSequence` - Optimal loading sequence
-
-## Error Handling Strategy
-
-- **Transient Failures**: Implement exponential backoff (1s, 2s, 4s...)
-- **Persistent Failures**: Fall back to direct ValKey operations
-- **Network Interruptions**: Buffer commands and retry
-- **Timeouts**: Default 30s, configurable per command
-
-## Client Implementation Guidelines
-
-1. **Modularity**: Separate connection, command, response handling
-2. **Extensibility**: Command handler registry pattern
-3. **Error Recovery**: Implement proper fallback mechanisms
-4. **Connection Pooling**: Reuse connections
-5. **Asynchronous Support**: Non-blocking operations
-6. **Logging**: Consistent logging with configurable levels
-7. **Validation**: Validate all parameters before sending
+- Correlate commands and responses by their ids
+- `executeBatch` stores one request key per command and sends one batch notification
 
 ## Design Principles
 
-- **Cognitive Economy**: Maximum clarity with minimal cognitive overhead
-- **SOLID Architecture**: Single responsibility, open/closed, etc.
-- **Resilient Design**: Graceful degradation under failure
-- **Performance by Design**: Architectural choices optimize for throughput
+- **Resilient design**: graceful degradation under failure
 - **One topology**: declare by name; the daemon encodes, the client never codes a coordinate
-
-## Implementation Checklist
-
-- [ ] Stream connection management
-- [ ] Command serialization/deserialization
-- [ ] Response parsing and routing
-- [ ] Error handling and recovery
-- [ ] Asynchronous operation
-- [ ] Batch operation support
-- [ ] Logging and diagnostics
-- [ ] Connection pooling
-- [ ] Command validation
-
-## Benchmarking Expectations
-
-- Single-node throughput depends on hardware and command mix — benchmark with
-  your own workload.
-- Batch mode amortizes round-trips and improves with batch size.
-- Multi-node: near-linear scaling with additional nodes.
-
----
-
-**SPR Tags**: #service-discovery #one-topology #valkey-functions #stream-processing #modular-architecture #resilient-design #valkey-streams
-
-**SPR Vectors**: [service_mesh, 0.87], [distributed_systems, 0.92], [microservices, 0.78], [declaration_by_name, 0.95], [topology_management, 0.89]
-
-**SPR Prompt**: Declare a service by name on the constellation's one topology; find it by facet and axis range.
