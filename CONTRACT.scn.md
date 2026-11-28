@@ -66,7 +66,7 @@ ONE topology per constellation `{<c>}:gnode:constellation` (daemon encodes; see 
 - health requires daemon read via group `gnode-daemon`; misconfig ⇒ PEL buildup
 - broadcast has NO consumer group — reader tracks own position or replays history
 - stream trimming = daemon XTRIM, not client-enforced
-GOTCHAS: environment double-stamped (top-level AUTH + nested `metadata.environment`) — safe ONLY because COMMS reads top-level; metadata-read would bypass non-prod gating. command `ts` = whole ms on ALL paths (executeCommand, sendRawCommand, relay, executeBatch, CGH batch; `WireTimestampTest`; daemon parses i64). Only `BroadcastReader::write` stamps a fractional-ms string when caller gave no ts.
+GOTCHAS: environment double-stamped (top-level AUTH + nested `metadata.environment`) — safe ONLY because COMMS reads top-level; metadata-read would bypass non-prod gating. `ts` = whole ms on ALL paths (executeCommand, sendRawCommand, relay, executeBatch, CGH batch, BroadcastReader::write; `WireTimestampTest`; daemon parses i64).
 
 ## ::GRAPH
 DEPENDS_ON: ValKey daemon (RESP3 FCALL+XADD, port 47445) · gNode daemon (Lua fn registration + consumer-group claiming + stream reads) · Geodineum installer (creds) · phpredis ext.

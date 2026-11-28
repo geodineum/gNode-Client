@@ -353,7 +353,7 @@ class BroadcastReader
 
             // Add timestamp if not present
             if (!isset($fields['ts']) && !isset($fields['timestamp'])) {
-                $streamFields['ts'] = (string)(microtime(true) * 1000);
+                $streamFields['ts'] = (string)(int)(microtime(true) * 1000);
             }
 
             // Merge with additional fields

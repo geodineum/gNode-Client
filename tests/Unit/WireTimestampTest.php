@@ -16,7 +16,7 @@ final class WireTimestampTest extends TestCase
                 continue;
             }
             foreach (file($f->getPathname()) as $n => $line) {
-                if (preg_match("/'ts'\s*=>\s*\(string\)\s*\(\s*microtime/", $line)) {
+                if (preg_match("/'ts'(\s*=>|\]\s*=)\s*\(string\)\s*\(\s*microtime/", $line)) {
                     $bad[] = $f->getFilename() . ':' . ($n + 1);
                 }
             }
