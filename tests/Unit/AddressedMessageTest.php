@@ -34,6 +34,25 @@ final class AddressedMessageTest extends TestCase
         $this->assertSame(['email'], json_decode($f['dispatch'], true)['channels']);
     }
 
+    public function testTheMailsButtonBrandAndFooterReachComms(): void
+    {
+        $added = [];
+        $this->client($added)->queueAddressedMessage('portal', ['email' => 'ana@example.invalid'], ['subject' => 's', 'body' => 'b'],
+            ['form_type' => 'portal', 'cta_url' => 'https://nierto.com/portal/link?t=x', 'cta_label' => 'Sign in', 'brand' => 'Nierto',
+             'footer' => 'Nierto · KVK', 'site_url' => 'https://nierto.com/', 'callback_stream' => '{x}:y', 'reply_options' => '[]',
+             'html' => ['not' => 'text']]);
+        $m = json_decode($added[0][1]['metadata'], true);
+        $this->assertSame('https://nierto.com/portal/link?t=x', $m['cta_url']);
+        $this->assertSame('Sign in', $m['cta_label']);
+        $this->assertSame('Nierto', $m['brand']);
+        $this->assertSame('Nierto · KVK', $m['footer']);
+        $this->assertSame('https://nierto.com/', $m['site_url']);
+        $this->assertSame('portal', $m['form_type']);
+        $this->assertArrayNotHasKey('callback_stream', $m, 'routing fields stay with the operators');
+        $this->assertArrayNotHasKey('reply_options', $m);
+        $this->assertArrayNotHasKey('html', $m, 'only plain values');
+    }
+
     public function testAnUnaddressedMessageHasNoToField(): void
     {
         $added = [];

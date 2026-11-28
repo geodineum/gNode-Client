@@ -213,7 +213,7 @@ Source: `src/gNodeClient.php`.
 | `priority` | R | scalar | `1`–`5` |
 | `sender` | R | JSON | `{name,email,phone,user_agent,ip}` |
 | `content` | R | JSON | `{subject,body,attachments}` |
-| `metadata` | R | JSON | `{form_type,source_url,face_id,environment}` |
+| `metadata` | R | JSON | `{form_type,source_url,face_id,environment}` plus, when the caller passes them as plain values, the presentation fields in `gNodeClient::COMMS_PRESENTATION_METADATA`: `cta_url, cta_label, brand, brand_color, accent_color, paper_color, logo_url, footer, site_url, html, lang, source, compact` (COMMS keeps a link only on the sending site's domain and cleans `html`). Routing fields (`callback_stream`, `reply_options`) are not passed on. |
 | `dispatch` | R | JSON | `{channels,status,attempts,last_attempt,next_retry}` |
 
 ContactForm specialization (`queueContactForm`, `src/gNodeClient.php`): `type='contact'`, `priority=3`, `metadata.form_type='contact'`, `dispatch.channels=['email']`, `dispatch.status='pending'`.

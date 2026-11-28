@@ -29,7 +29,7 @@ KEY design: FCALL-only (no raw Redis cmds; ACL-enforced Lua) · stream async (XA
 IN ← ValKey daemon (port 47445): FCALL responses (JSON str via safeJsonDecode 4MB/64-depth → default on fail, or scalar); creds (64-hex plaintext, file chain `VALKEY_PASSWORD_FILE`→`/etc/geodineum/credentials/{site}.password`→legacy); registered Lua fns (`FUNCTION LOAD`, names `GNODE|GCUBE|COMMS|GC_*`, `GCORE_MGR_(CONFIG|SECRETS)_*`).
 IN ← daemon as stream writer: broadcast stream (no group, self-track position).
 OUT → ValKey XADD:
-- comms `{siteId}:gnode:comms:{env}`: scalar `id,type,timestamp,site_id,environment(AUTH),priority` + JSON `sender,content,metadata,dispatch`
+- comms `{siteId}:gnode:comms:{env}`: scalar `id,type,timestamp,site_id,environment(AUTH),priority` + JSON `sender,content,metadata,dispatch`; metadata = `form_type,source_url,face_id,environment` + caller's plain-valued COMMS_PRESENTATION_METADATA (`cta_url,cta_label,brand,brand_color,accent_color,paper_color,logo_url,footer,site_url,html,lang,source,compact`); never `callback_stream`/`reply_options`
 - orchestration `geodineum:gnode:orchestration`: `type,site_id,environment,data(JSON),timestamp`
 - health `{siteId}:gnode:health:{env}` `HealthMetrics.php`: `t='lu',si,l,[cpu],[mem],[rq],[lat],[err],ts` (∀ numeric string-encoded)
 - unified `{siteId}:gnode:unified:{env}` (Proto v2, `CLAUDE.md`): `t,c,p(JSON),id,ss,sn,ts,[bi],[tc],[m],[_gh],[_cr]`

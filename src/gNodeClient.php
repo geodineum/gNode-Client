@@ -4423,6 +4423,24 @@ class gNodeClient implements gNodeClientInterface
         return "{{$this->siteId}}:gnode:comms:{$this->environment}";
     }
 
+    /** Metadata COMMS's mail templates use (button, brand, footer, logo, colours, HTML body, language), passed on as given. */
+    public const COMMS_PRESENTATION_METADATA = [
+        'cta_url', 'cta_label', 'brand', 'brand_color', 'accent_color', 'paper_color', 'logo_url',
+        'footer', 'site_url', 'html', 'lang', 'source', 'compact',
+    ];
+
+    /** The presentation fields of $metadata that are plain values; COMMS keeps a link only on the sending site's domain. */
+    private static function presentationMetadata(array $metadata): array
+    {
+        $out = [];
+        foreach (self::COMMS_PRESENTATION_METADATA as $k) {
+            if (array_key_exists($k, $metadata) && (is_string($metadata[$k]) || is_bool($metadata[$k]))) {
+                $out[$k] = $metadata[$k];
+            }
+        }
+        return $out;
+    }
+
     /**
      * Queue a message to the comms stream for gNode-COMMS to process
      *
@@ -4491,7 +4509,7 @@ class gNodeClient implements gNodeClientInterface
                 'source_url' => $metadata['source_url'] ?? '',
                 'face_id' => $metadata['face_id'] ?? 0,
                 'environment' => $this->environment,
-            ]),
+            ] + self::presentationMetadata($metadata)),
             'dispatch' => json_encode([
                 'channels' => $channels,
                 'status' => 'pending',
