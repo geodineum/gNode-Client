@@ -1539,7 +1539,7 @@ class gNodeClient implements gNodeClientInterface
             'request_ids' => json_encode(array_values($requestIds)),
             'count' => (string)count($requestIds),
             'priority' => 'normal',
-            'ts' => (string)(microtime(true) * 1000)
+            'ts' => (string)(int)(microtime(true) * 1000)
         ]);
 
         // Poll for responses
@@ -3019,7 +3019,7 @@ class gNodeClient implements gNodeClientInterface
                 'p'  => json_encode($paramsWithMeta, JSON_UNESCAPED_SLASHES), // PARAMS
                 'ss' => $this->siteId,                          // SOURCE_SITE
                 'sn' => 'client',                               // SOURCE_NODE
-                'ts' => (string)(microtime(true) * 1000),       // TIMESTAMP (ms)
+                'ts' => (string)(int)(microtime(true) * 1000),       // TIMESTAMP (ms)
             ]);
 
             // Poll for response. pollForResponse() now sets
@@ -3912,7 +3912,7 @@ class gNodeClient implements gNodeClientInterface
             'id' => $requestId,
             'ss' => $this->siteId,
             'sn' => $this->nodeId,
-            'ts' => (string)(microtime(true) * 1000)   // ms, per the wire contract (matches the other command paths)
+            'ts' => (string)(int)(microtime(true) * 1000)   // ms, per the wire contract (matches the other command paths)
         ], $additionalFields);
 
         try {
