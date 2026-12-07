@@ -2412,8 +2412,11 @@ class gNodeClient implements gNodeClientInterface
      */
     public function sessionCreate(string $userId, int $ttl = 3600, array $data = []): array
     {
+        // The session id is a bearer token, so it comes from here (random_bytes), never from the server's
+        // Lua, where math.random is a fixed sequence that repeats on every fresh instance.
+        $sessionId = rtrim(strtr(base64_encode(random_bytes(24)), '+/', '-_'), '=');
         return $this->fcallDecode('GNODE_SESSION_CREATE', [$this->siteKey('sessions:create')], [
-            $this->siteId, $userId, (string) $ttl, !empty($data) ? json_encode($data) : '{}'
+            $this->siteId, $userId, (string) $ttl, !empty($data) ? json_encode($data) : '{}', $sessionId
         ]);
     }
 
@@ -2481,8 +2484,11 @@ class gNodeClient implements gNodeClientInterface
      */
     public function traceStart(string $serviceName, string $operationName, float $sampleRate = 1.0, int $ttl = 3600): array
     {
+        // W3C trace and span ids from random_bytes: unique across instances, which ids the server's Lua
+        // derives from math.random are not.
         return $this->fcallDecode('GNODE_TRACE_START', [], [
-            $this->siteId, $serviceName, $operationName, (string) $sampleRate, (string) $ttl
+            $this->siteId, $serviceName, $operationName, (string) $sampleRate, (string) $ttl,
+            bin2hex(random_bytes(16)), bin2hex(random_bytes(8))
         ]);
     }
 
@@ -2499,7 +2505,8 @@ class gNodeClient implements gNodeClientInterface
     public function traceSpanStart(string $traceId, string $parentSpanId, string $serviceName, string $operationName, int $ttl = 3600): array
     {
         return $this->fcallDecode('GNODE_TRACE_SPAN_START', [], [
-            $this->siteId, $traceId, $parentSpanId, $serviceName, $operationName, (string) $ttl
+            $this->siteId, $traceId, $parentSpanId, $serviceName, $operationName, (string) $ttl,
+            bin2hex(random_bytes(8))
         ]);
     }
 
