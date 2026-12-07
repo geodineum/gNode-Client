@@ -912,6 +912,32 @@ class gNodeClient implements gNodeClientInterface
     }
 
     /**
+     * Delete a hash field using FCALL (GNODE_HASH_HDEL), falling back to direct HDEL
+     * when the Lua library has not yet been reloaded with GNODE_HASH_HDEL.
+     *
+     * @param string $key Hash key
+     * @param string $field Field name
+     * @return bool True if field was deleted
+     */
+    public function luaHDel(string $key, string $field): bool
+    {
+        try {
+            $result = $this->storage->fcall(
+                'GNODE_HASH_HDEL',
+                [$key],
+                [$field, $this->siteId]
+            );
+            return (int) $result > 0 || $result === true;
+        } catch (\Exception $e) {
+            if (stripos($e->getMessage(), 'Function not found') !== false) {
+                return $this->storage->hDel($key, $field);
+            }
+            $this->debug("FCALL HDEL error for key: {$key} ({$e->getMessage()})");
+            throw $e;
+        }
+    }
+
+    /**
      * Get keys matching pattern using FCALL (GNODE_KEYS_PATTERN)
      *
      * @param string $pattern Key pattern

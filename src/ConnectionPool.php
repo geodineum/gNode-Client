@@ -17,11 +17,31 @@ use gCore\gNode\Exception\StorageException;
  */
 class ConnectionPool
 {
-    /** @var array<string, Redis> Pool of persistent connections indexed by "host:port" */
+    /** @var array<string, Redis> Pool of persistent connections indexed by "host:port:db:user:authhash" */
     private static $connections = [];
 
     /** @var array<string, int> Connection usage counter for monitoring */
     private static $usageStats = [];
+
+    /**
+     * Build an identity-isolated pool key for a connection.
+     *
+     * Including both the ACL username and a one-way digest of the credentials
+     * guarantees that two sites sharing a PHP-FPM worker can never reuse each
+     * other's authenticated ValKey connection, without exposing the raw
+     * password in pool stats or persistent connection identifiers.
+     */
+    public static function buildPoolKey(
+        string $host,
+        int $port,
+        int $database = 0,
+        ?string $user = null,
+        ?string $password = null
+    ): string {
+        $normUser = $user ?? '';
+        $authDigest = substr(hash('sha256', $normUser . "\0" . ($password ?? '')), 0, 32);
+        return sprintf('%s:%d:%d:%s:%s', $host, $port, $database, $normUser, $authDigest);
+    }
 
     /**
      * Get a persistent Redis connection from the pool
@@ -52,7 +72,7 @@ class ConnectionPool
         float $readTimeout = 2.5,
         int $database = 0
     ): Redis {
-        $key = sprintf('%s:%d:%d', $host, $port, $database);
+        $key = self::buildPoolKey($host, $port, $database, $user, $password);
 
         // Return existing connection if available and still connected
         if (isset(self::$connections[$key])) {
@@ -184,11 +204,22 @@ class ConnectionPool
     public static function removeConnection(
         string $host = '127.0.0.1',
         int $port = 47445,
-        int $database = 0
+        int $database = 0,
+        ?string $user = null,
+        ?string $password = null
     ): void {
-        $key = sprintf('%s:%d:%d', $host, $port, $database);
+        if ($user !== null || $password !== null) {
+            $key = self::buildPoolKey($host, $port, $database, $user, $password);
+            $keys = isset(self::$connections[$key]) ? [$key] : [];
+        } else {
+            $prefix = sprintf('%s:%d:%d:', $host, $port, $database);
+            $keys = array_filter(
+                array_keys(self::$connections),
+                static fn(string $k): bool => str_starts_with($k, $prefix)
+            );
+        }
 
-        if (isset(self::$connections[$key])) {
+        foreach ($keys as $key) {
             try {
                 self::$connections[$key]->close();
             } catch (\Exception $e) {

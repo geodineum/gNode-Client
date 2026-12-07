@@ -327,6 +327,17 @@ class ValKeyStorage implements StorageInterface
     /**
      * {@inheritdoc}
      */
+    public function hDel(string $key, string $field): bool
+    {
+        return $this->withRetry(
+            fn() => (int) $this->redis->hDel($key, $field) > 0,
+            'hDel'
+        );
+    }
+
+    /**
+     * {@inheritdoc}
+     */
     public function eval(string $script, array $keys, array $args)
     {
         return $this->withRetry(function () use ($script, $keys, $args) {

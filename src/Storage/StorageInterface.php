@@ -105,6 +105,15 @@ interface StorageInterface
     public function hGetAll(string $key): array;
 
     /**
+     * Delete a field from a hash
+     *
+     * @param string $key Hash key
+     * @param string $field Field name
+     * @return bool True if field was deleted
+     */
+    public function hDel(string $key, string $field): bool;
+
+    /**
      * Evaluate a Lua script
      *
      * @param string $script Script content

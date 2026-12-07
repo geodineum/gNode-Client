@@ -138,6 +138,15 @@ interface gNodeClientInterface
     public function luaHGetAll(string $key): array;
 
     /**
+     * Delete a hash field using FCALL (GNODE_HASH_HDEL), with direct HDEL fallback.
+     *
+     * @param string $key Hash key
+     * @param string $field Field name
+     * @return bool True if field was removed
+     */
+    public function luaHDel(string $key, string $field): bool;
+
+    /**
      * Get keys matching pattern using FCALL (GNODE_KEYS_PATTERN)
      *
      * @param string $pattern Key pattern (e.g., "user:*")
