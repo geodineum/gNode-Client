@@ -697,11 +697,8 @@ class ValKeyStorage implements StorageInterface
     public function xTrim(string $key, int $maxlen, bool $approximate = false): int
     {
         try {
-            if ($approximate) {
-                return $this->redis->xTrim($key, $maxlen, true);  // Use approximate trimming
-            } else {
-                return $this->redis->xTrim($key, $maxlen);  // Exact trimming
-            }
+            // phpredis 6 takes the threshold as a string (MAXLEN or MINID); an int is a TypeError under strict_types
+            return (int)$this->redis->xTrim($key, (string)$maxlen, $approximate);
         } catch (\Exception $e) {
             throw new StorageException("Redis xTrim error: {$e->getMessage()}", 0, $e);
         }
