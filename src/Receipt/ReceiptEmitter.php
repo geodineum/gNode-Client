@@ -8,7 +8,9 @@ use Redis;
 use Throwable;
 
 /**
- * Emits signed receipts to `{site}:gnode:receipts:{env}`.
+ * Emits Hybrid Post-Quantum (`hybrid-ed25519-mldsa65`) signed receipts to
+ * `{site}:gnode:receipts:{env}` and publishes `hybrid-ed25519-mldsa65:<3968-hex>`
+ * verifier keys to `{constellation}:gnode:receipt_pubkeys`.
  *
  * FAIL-CLOSED ON SIGNING, BEST-EFFORT ON DELIVERY — the two are deliberately
  * different. An unsigned receipt on a shared stream is worse than no receipt:
@@ -17,8 +19,8 @@ use Throwable;
  * DELIVER, on the other hand, must never take down the work it describes — the
  * caller's real output has already been produced by then.
  *
- * So: no signer means no receipt, and an XADD failure is swallowed and reported
- * by the return value rather than thrown.
+ * So: no signer (or any non-hybrid signer) means no receipt, and an XADD
+ * failure is swallowed and reported by the return value rather than thrown.
  */
 final class ReceiptEmitter
 {
@@ -40,13 +42,17 @@ final class ReceiptEmitter
     }
 
     /**
-     * Publish this producer's public key so verifiers can resolve its `signer`.
+     * Publish this producer's Hybrid PQ public key (`hybrid-ed25519-mldsa65:<3968-hex>`)
+     * to `{topologyNs}:gnode:receipt_pubkeys` so verifiers can resolve its `signer`.
      * Idempotent — safe to call on every start, and it must be called at least
      * once or every receipt this producer writes is unverifiable.
      */
     public function publishPubkey(string $topologyNs): bool
     {
         try {
+            if ($this->signer->alg() !== Receipt::ALG_HYBRID_PQ) {
+                return false;
+            }
             $this->redis->hSet(
                 Receipt::pubkeyRegistryKey($topologyNs),
                 $this->signer->signerId(),
@@ -60,7 +66,8 @@ final class ReceiptEmitter
     }
 
     /**
-     * Build, sign and emit a receipt. Returns the stream entry id, or null if
+     * Build, sign (`hybrid-ed25519-mldsa65`), and emit a receipt to
+     * `{site}:gnode:receipts:{env}`. Returns the stream entry id, or null if
      * anything failed.
      *
      * @param string      $correlationId the request this is a receipt for
@@ -84,8 +91,15 @@ final class ReceiptEmitter
         try {
             $now = $tsMs ?? Receipt::nowMs();
             $receipt = new Receipt(
-                $correlationId, $command, $status, $error,
-                $site, $this->node, $now, $bodyRef, $body
+                $correlationId,
+                $command,
+                $status,
+                $error,
+                $site,
+                $this->node,
+                $now,
+                $bodyRef,
+                $body
             );
             $receipt->sign($this->signer);
 
@@ -97,7 +111,7 @@ final class ReceiptEmitter
             $id = $this->redis->xAdd(
                 Receipt::streamKey($site, $this->environment),
                 '*',
-                $receipt->toFields(),
+                $receipt->toStreamFields(),
                 0,
                 true
             );
@@ -109,7 +123,9 @@ final class ReceiptEmitter
                 $this->redis->rawCommand(
                     'XTRIM',
                     Receipt::streamKey($site, $this->environment),
-                    'MINID', '~', $minId
+                    'MINID',
+                    '~',
+                    $minId
                 );
             } catch (Throwable $e) {
                 // Trim failure just means the stream is longer than policy;

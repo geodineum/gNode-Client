@@ -33,7 +33,7 @@ OUT → ValKey XADD:
 - orchestration `geodineum:gnode:orchestration`: `type,site_id,environment,data(JSON),timestamp`
 - health `{siteId}:gnode:health` `HealthMetrics.php`: `t='lu',si,l,[cpu],[mem],[rq],[lat],[err],ts` (∀ numeric string-encoded)
 - unified `{siteId}:gnode:unified:{env}` (Proto v2, `gNodeClient.php`): `t,c,p(JSON),id,ss,sn,ts(whole ms),[bi],[tc],[m(JSON)],[_gh],[_cr],[_rt]`; `sn`=`client` on executeCommand, node id on sendRawCommand/relay; ConsumerGroupHandler single commands write only `t,c,p,s`; executeBatch writes `site_id,type=batch,request_ids,count,priority,ts`
-- receipts `{siteId}:gnode:receipts:{env}` (`ReceiptEmitter::emit`): `v,cid,cmd,st,ss,sn,ts,bref,bh` + `e,pid,fid` + `alg,sig,signer` (ed25519; alg is signed); verifier keys `HSET {ns}:gnode:receipt_pubkeys <fingerprint> <alg:pubkey_hex>` (`publishPubkey`); trimmed by age
+- receipts `{siteId}:gnode:receipts:{env}` (`ReceiptEmitter::emit`): `v,cid,cmd,st,ss,sn,ts,bref,bh` + `e,pid,fid,wait_ms,work_ms,model` + `alg,sig,signer` (strict Hybrid PQ `hybrid-ed25519-mldsa65`, 6746-hex sig, alg is signed; standalone `ed25519` RETIRED/fail-closed; delegated to `gnode-daemon receipt-{keygen,pubkey,sign,verify}` via `proc_open` stdin, auto-upgrades legacy `ed25519:` keyfiles); verifier keys `HSET {ns}:gnode:receipt_pubkeys <fingerprint> hybrid-ed25519-mldsa65:<3968-hex>` (`publishPubkey`); trimmed by age
 - best-effort keys: `{site}:metrics:requests:total`, `{site}:metrics:requests:fcalls:<fn>`, `{site}:metrics:clients:hll:<YYYY-MM-DD>`
 OUT → FCALL: `GNODE_CACHE_*`, `GNODE_HASH_*`, `GNODE_SERVICE_RATE_LIMIT`, etc.
 
