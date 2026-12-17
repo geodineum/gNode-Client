@@ -257,6 +257,28 @@ final class ReceiptVectorsTest extends TestCase
             ],
             array_keys($receipt->toStreamFields())
         );
+
+        $beforeCanonical = $receipt->canonicalBytes();
+        $receipt->placement = 'gflow@node-alpha';
+        $receipt->rrCounter = 7;
+
+        self::assertSame(
+            $beforeCanonical,
+            $receipt->canonicalBytes(),
+            'routing operational fields must not alter v=1 canonicalBytes()'
+        );
+        $withRouting = $receipt->toStreamFields();
+        self::assertSame('gflow@node-alpha', $withRouting['placement'] ?? null);
+        self::assertSame('7', $withRouting['rr_counter'] ?? null);
+        self::assertSame(
+            [
+                'v', 'cid', 'cmd', 'st', 'ss', 'sn', 'ts', 'bref', 'bh',
+                'e', 'pid', 'fid', 'wait_ms', 'work_ms', 'model',
+                'placement', 'rr_counter',
+                'alg', 'sig', 'signer',
+            ],
+            array_keys($withRouting)
+        );
     }
 
     /**

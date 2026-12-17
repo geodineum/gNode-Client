@@ -45,6 +45,8 @@ final class Receipt
     public ?int $waitMs = null;
     public ?int $workMs = null;
     public ?string $model = null;
+    public ?string $placement = null;
+    public ?int $rrCounter = null;
     public int $v = self::SCHEMA_VERSION;
     public string $alg = '';
     public string $sig = '';
@@ -196,7 +198,9 @@ final class Receipt
         if ($this->flowId !== null)   { $f['fid'] = $this->flowId; }
         if ($this->waitMs !== null)   { $f['wait_ms'] = (string) $this->waitMs; }
         if ($this->workMs !== null)   { $f['work_ms'] = (string) $this->workMs; }
-        if ($this->model !== null)    { $f['model'] = $this->model; }
+        if ($this->model !== null)     { $f['model'] = $this->model; }
+        if ($this->placement !== null) { $f['placement'] = $this->placement; }
+        if ($this->rrCounter !== null) { $f['rr_counter'] = (string) $this->rrCounter; }
         if ($this->alg !== '')        { $f['alg'] = $this->alg; }
         if ($this->sig !== '')        { $f['sig'] = $this->sig; }
         if ($this->signer !== '')     { $f['signer'] = $this->signer; }
