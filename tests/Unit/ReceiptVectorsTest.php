@@ -403,9 +403,7 @@ final class ReceiptVectorsTest extends TestCase
                         && ($fields['sig'] ?? '') === $h['signature_hex']
                         && ($fields['signer'] ?? '') === $h['signer_key']['signer_id']
                         && ($fields['bh'] ?? '') === $h['receipt']['body_hash'];
-                }),
-                0,
-                true
+                })
             )
             ->willReturn('1700000000000-0');
 

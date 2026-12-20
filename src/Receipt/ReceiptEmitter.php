@@ -108,12 +108,13 @@ final class ReceiptEmitter
             // busy one keeps far more than the policy says.
             $minId = max(0, $now - Receipt::RETENTION_MS) . '-0';
 
+            // Omit maxlen/approx here: phpredis 6+ rejects maxlen=0 with approx=true
+            // ("Invalid MAXLEN argument or approximate flag") and aborts XADD.
+            // Retention is enforced immediately below via XTRIM MINID ~.
             $id = $this->redis->xAdd(
                 Receipt::streamKey($site, $this->environment),
                 '*',
-                $receipt->toStreamFields(),
-                0,
-                true
+                $receipt->toStreamFields()
             );
 
             // MINID trim is a separate call: phpredis's xAdd maxlen argument is
