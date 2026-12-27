@@ -733,6 +733,22 @@ class ValKeyStorage implements StorageInterface
     }
 
     /**
+     * Trim a stream by age: the entries whose id is below $minId go (XTRIM MINID, e.g. a millisecond time "1798351408000").
+     * What a stream keeps for a time, not a count, is trimmed here instead of through the closed getRedis().
+     *
+     * @return int Number of messages deleted
+     * @throws StorageException If operation fails
+     */
+    public function xTrimMinId(string $key, string $minId, bool $approximate = true): int
+    {
+        try {
+            return (int)$this->redis->xTrim($key, $minId, $approximate, true);
+        } catch (\Exception $e) {
+            throw new StorageException("Redis xTrim error: {$e->getMessage()}", 0, $e);
+        }
+    }
+
+    /**
      * Get information about a stream
      *
      * @param string $subcommand Subcommand (STREAM, GROUPS, CONSUMERS)
