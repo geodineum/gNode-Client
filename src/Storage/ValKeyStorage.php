@@ -220,6 +220,34 @@ class ValKeyStorage implements StorageInterface
     }
 
     /**
+     * The last error reply ValKey gave on this connection, or '' when there is none. phpredis answers a command that
+     * ValKey refuses (an FCALL its script or the ACL turns down) with false and keeps the reply's text here; this
+     * hands out that text and nothing of the connection. With clearLastError() before a call, it tells a refused call
+     * from an absent value. Never throws.
+     */
+    public function lastError(): string
+    {
+        try {
+            $e = $this->connected ? $this->redis->getLastError() : null;
+        } catch (\Throwable $t) {
+            return '';
+        }
+        return is_string($e) ? $e : '';
+    }
+
+    /** Forget the connection's last error reply, before a call whose outcome lastError() then tells. Never throws. */
+    public function clearLastError(): void
+    {
+        try {
+            if ($this->connected) {
+                $this->redis->clearLastError();
+            }
+        } catch (\Throwable $t) {
+            // nothing to clear
+        }
+    }
+
+    /**
      * {@inheritdoc}
      */
     public function isConnected(): bool
